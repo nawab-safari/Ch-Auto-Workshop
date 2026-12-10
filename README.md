@@ -54,8 +54,20 @@ The shared design system is in `src/ui/tokens.css` and `src/ui/` components. `sr
 
 Before launch, verify that **0301-6105452 accepts WhatsApp**. The address and map are deliberately placeholders: set `address` and an HTTPS `mapEmbedUrl` in `src/site.config.js` only after confirmation. Supply real workshop photos through `sceneConfig.home.gallery`. The placeholder map does not contact a third party. The local social image is derived from the existing logo.
 
-The repository's configured deployment URL is `https://ch-autoworkshop.vercel.app`. If the production domain changes, update `business.origin` in `src/site.config.js`, `index.html`, `public/sitemap.xml`, and `public/robots.txt`. The build emits route-specific HTML shells with title, canonical, Open Graph and Twitter metadata for non-JavaScript crawlers; Vercel rewrites both slash variants to those shells. Unknown paths display a client-side not-found page and `noindex` after JavaScript runs; because the fallback is a static SPA rewrite, its initial HTTP response is **200**, not a server-generated 404. The JSON-LD includes only the confirmed city and phone, without a street address, reviews or hours.
+The repository's configured deployment URL is `https://ch-autoworkshop.vercel.app`. If the production domain changes, update `business.origin` in `src/site.config.js`, then run `npm run seo:sync` to update the source homepage metadata, `public/sitemap.xml`, and `public/robots.txt`. The production build also generates these files from the route registry and business configuration. After adding a public route to `src/routes.js`, add its Vercel rewrites, run `npm run seo:sync`, and run the tests. URL fragments identify service sections and are intentionally not separate sitemap entries. The build emits route-specific HTML shells with title, canonical, Open Graph and Twitter metadata for non-JavaScript crawlers; Vercel rewrites both slash variants to those shells. Unknown paths use the generated `404.html`, with `noindex` and useful content even without JavaScript. The catch-all rewrite has been removed so Vercel can serve this file with its native 404 status; the production preview mirrors that behavior. Verify the status on your Vercel deployment after publishing. The JSON-LD includes only the confirmed city and phone, without a street address, reviews or hours.
 
+
+### Google indexing checklist
+
+1. Deploy the intended canonical domain; verify `/sitemap.xml`, `/robots.txt`, every sitemap URL and the unknown-path 404 on the live domain. If using a custom domain, set `business.origin` to that domain and run `npm run seo:sync` before deploying.
+2. In [Google Search Console](https://search.google.com/search-console/), add the live domain or URL-prefix property and complete the requested DNS or HTML verification. In **Sitemaps**, submit `https://ch-autoworkshop.vercel.app/sitemap.xml` (replace the host if using a different domain).
+3. Use **URL Inspection** on important pages and request indexing after deployment; monitor the Pages and Sitemaps reports for crawl errors. Google controls crawling, indexing, snippets and rankings; submission is not a guarantee.
+4. Confirm the business details and claim or update the Google Business Profile. Supply the real street address, phone, hours and photos before adding them to the website or structured data. The current local-business schema contains the confirmed city and phone but is incomplete for Google's full local-business rich-result requirements until an exact address is provided.
+
+
+### Verified workshop history
+
+The About page keeps its existing customer-journey timeline until verified business milestones are available. To show the real story without changing its layout or animations, add `{label, title, description}` entries to `workshopHistory` in `src/data/workshop-story.js`. No dates or historical claims have been invented.
 
 ## Performance, fallback and quality
 
@@ -70,7 +82,7 @@ Use `/?debug=1` to inspect FPS, tier, model mode, detected parts, manual timelin
 1. Push the intended branch/commit to the connected GitHub repository, or merge it according to your normal release workflow. This workspace does not push or deploy automatically.
 2. In Vercel, choose **Add New → Project**, import `darksafari6/Ch-Auto-Workshop`, and select the branch/commit to deploy. For an existing Vercel project, connect the repository under **Settings → Git** and deploy that branch, or merge it to the configured production branch.
 3. Use the **Vite** framework preset. Set the root directory to the repository root, install command to `npm ci`, build command to `npm run build`, and output directory to `dist`. No environment variables are required for the current site. Leave `vercel.json` in place for deep-link rewrites and security headers.
-4. Click **Deploy**. Check `/`, `/services/`, `/about/`, `/workshop/`, `/contact/`, a service hash such as `/services/#brake-service`, and an unknown URL on the deployment. Check mobile and reduced-motion modes, form/WhatsApp, poster and failed-WebGL fallback. The static not-found route currently returns HTTP 200; use server/edge handling if a true 404 status is required.
+4. Click **Deploy**. Check `/`, `/services/`, `/about/`, `/workshop/`, `/contact/`, a service hash such as `/services/#brake-service`, and an unknown URL on the deployment. Check mobile and reduced-motion modes, form/WhatsApp, poster and failed-WebGL fallback. Check that an unknown path returns HTTP 404 on the deployed Vercel project.
 5. Under **Settings → Domains**, add and verify the desired domain. If it differs from `https://ch-autoworkshop.vercel.app`, update the URLs noted above and redeploy. Run Lighthouse mobile against the actual deployment and repeat tests on physical devices before considering the performance targets verified.
 
 ## Remaining material and release verification
@@ -80,4 +92,12 @@ Use `/?debug=1` to inspect FPS, tier, model mode, detected parts, manual timelin
 - Confirmed exact street address and HTTPS map embed link.
 - Confirmed WhatsApp-capable number (currently inferred from the phone number).
 - Verified years-in-business and vehicles-serviced numbers for the trust band.
-- Real-device performance and accessibility validation, including mid-range Android/4G LCP, iOS Safari, Firefox, low-end Android and mobile Lighthouse scores. The current replacement-model/X-ray limitations and the 200-status static 404 remain launch considerations.
+- Real-device performance and accessibility validation, including mid-range Android/4G LCP, iOS Safari, Firefox, low-end Android and mobile Lighthouse scores. The current replacement-model/X-ray limitations remain a launch consideration.
+
+### Latest local QA (2026-11-19)
+
+- `npm test`: 23 passing; `npm run build`: passing. Vite reports the separately loaded Three.js core chunk is over 500 kB (583 kB uncompressed, about 145 kB gzip); this is a real size/performance consideration, not a failed build. The initial entry and JSX runtime total about 368 kB uncompressed / 126 kB gzip, before the delayed 3D scene.
+- Local Lighthouse mobile emulation against the production preview: **98 Performance, 100 Accessibility, 100 SEO**, simulated **2.3 s LCP**. This is one headless Chromium run with simulated mobile throttling, not a guarantee of physical Android/4G performance or production CDN results. Lighthouse and axe found no automated contrast violations, but translucent/gradient-backed content needs manual contrast review; axe marked some contrast checks incomplete.
+- Automated assembly tests and browser chapter-tick jumps returned to identical starting transforms/camera for the interim model. Browser checks covered portrait/landscape viewport changes, off-screen rendering pause, synthetic tab-visibility pause/resume, reduced motion, no-WebGL and forced model-load failure. Reduced motion uses one poster with eight selectable static text chapters, not seven distinct chapter images.
+- Ten client-side route switches in the no-WebGL fallback produced no duplicate canvases or growth in window listener count. After forced garbage collection the sampled JavaScript heap rose from about 5,448 KiB to 5,910 KiB; this does **not** establish zero memory growth, nor does it replace a long-running GPU/WebGL leak test.
+- Physical iOS Safari, Firefox, low-end Android, actual mobile-network LCP, manual contrast over every model frame, and deployed Vercel HTTP 404 behavior remain to be verified before release.

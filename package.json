@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "inspect:model": "node scripts/inspect-model.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "seo:sync": "node scripts/sync-seo.mjs"
   },
   "dependencies": {
     "@fontsource/dm-sans": "^5.3.0",

@@ -10,7 +10,7 @@ import './scene-hero.css';
 
 gsap.registerPlugin(ScrollTrigger);
 
-export default function SceneHero() {
+export default function SceneHero({headingRef}) {
   const section = useRef(null), wrapper = useRef(null), stage = useRef(null), xray = useRef(null), mount = useRef(null), seek = useRef(() => {}), selectRef = useRef(() => {});
   const selectedRef = useRef(config.showroom.services[0]);
   const [build, setBuild] = useState({percent:0, chapter:0, log:[]});
@@ -109,14 +109,14 @@ export default function SceneHero() {
   const isStatic=failed || reduced;
   useEffect(()=>{
     const keydown=event=>{
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable) return;
+      if ((failed && !reduced) || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable) return;
       const delta=event.key==='ArrowDown'||event.key==='PageDown'?1:event.key==='ArrowUp'||event.key==='PageUp'?-1:0;
       if (!delta || !section.current) return; const bounds=section.current.getBoundingClientRect();
       if (bounds.top>=innerHeight || bounds.bottom<=0) return;
       event.preventDefault();const next=Math.max(0,Math.min(config.chapters.length-1,build.chapter+delta));
       seek.current(next===0?0:Math.min(config.chapters[next].start+config.scroll.tickOffset,config.chapters[next].end),true);
     };window.addEventListener('keydown',keydown);return()=>window.removeEventListener('keydown',keydown);
-  },[build.chapter]);
+  },[build.chapter,failed,reduced]);
   const percent=load?.total ? Math.round(load.loaded/load.total*100) : null;
   return <div ref={wrapper} className="showroom-experience">
     <div ref={stage} className="showroom-stage"><img className="scene-poster" src="/images/engine-poster.webp" alt="" fetchPriority="high"/><div className={`scene-canvas${modelReady && !isStatic?' is-ready':''}`} ref={mount}/></div>
@@ -129,7 +129,7 @@ export default function SceneHero() {
       <div className="scene-chapters">
         {config.chapters.map((chapter,index)=><div key={chapter.id} className={`scene-chapter${build.chapter===index?' is-active':''}`} aria-hidden={build.chapter!==index}>
           <div className="scene-counter"><span>{String(index+1).padStart(2,'0')} / {String(config.chapters.length).padStart(2,'0')}</span><i/> {chapter.id.toUpperCase()}</div>
-          <h1>{chapter.title}</h1><p>{chapter.copy}</p>
+          <h1 ref={index===0?headingRef:undefined} tabIndex={index===0?-1:undefined}>{chapter.title}</h1><p>{chapter.copy}</p>
           {chapter.id==='intro' && !isStatic && <span className="scene-scroll-hint">↓ &nbsp; SCROLL TO BUILD</span>}
           {chapter.links.length>0 && <div className="scene-links">{chapter.links.map(([label,id])=><a key={id} tabIndex={build.chapter===index?0:-1} href={`/services/#${id}`}>{label} <span>↗</span></a>)}</div>}
           {(chapter.id==='intro' || chapter.id==='reveal' || isStatic) && <div className="scene-actions"><a tabIndex={build.chapter===index?0:-1} href="/services/">Explore services ↗</a><a tabIndex={build.chapter===index?0:-1} href="/contact/">Request a Service ↗</a><a tabIndex={build.chapter===index?0:-1} href="tel:03016105452">Call 0301-6105452</a></div>}
@@ -140,7 +140,7 @@ export default function SceneHero() {
         {failed && <p className="scene-fallback" role="status">3D view unavailable. You can still explore our services or call the workshop.</p>}
         {loadError && <p className="scene-fallback" role="status">{loadError}</p>}
         {percent!==null && <span className="scene-loading" role="status">LOADING VEHICLE {percent}% {load.unit==='files'?'(FILES)':''}</span>}
-        {!isStatic && <><div className="scene-progress-header"><span>ASSEMBLY PROGRESS</span><strong>{String(build.percent).padStart(2,'0')}%</strong></div><div className="scene-progress-track"><div style={{width:`${build.percent}%`}}/></div><div className="scene-ticks">{config.chapters.map((chapter,index)=><button key={chapter.id} type="button" className={build.chapter===index?'active':''} onClick={()=>seek.current(index === 0 ? 0 : Math.min(chapter.start + config.scroll.tickOffset, chapter.end),true)} aria-label={`Go to ${chapter.id} chapter`} aria-current={build.chapter===index?'step':undefined}><span>{String(index+1).padStart(2,'0')}</span><small>{chapter.id}</small></button>)}</div></>}
+        {!isStatic && <><div className="scene-progress-header"><span>ASSEMBLY PROGRESS</span><strong>{String(build.percent).padStart(2,'0')}%</strong></div><div className="scene-progress-track"><div style={{width:`${build.percent}%`}}/></div><div className="scene-ticks">{config.chapters.map((chapter,index)=><button key={chapter.id} type="button" className={build.chapter===index?'active':''} onClick={()=>seek.current(index === 0 ? 0 : Math.min(chapter.start + config.scroll.tickOffset, chapter.end),true)} aria-label={`${String(index+1).padStart(2,'0')} ${chapter.id} chapter`} aria-current={build.chapter===index?'step':undefined}><span>{String(index+1).padStart(2,'0')}</span><small>{chapter.id}</small></button>)}</div></>}
         {reduced && <div className="static-chapters" aria-label="Static chapters">{config.chapters.map((chapter,index)=><button key={chapter.id} type="button" aria-pressed={build.chapter===index} onClick={()=>seek.current(index===0?0:chapter.start+config.scroll.tickOffset,true)}>{index+1}<span className="sr-only"> {chapter.title}</span></button>)}</div>}
       </div>
     </div>

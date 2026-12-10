@@ -50,3 +50,21 @@ test('named model parts attach reversibly and body starts as a ghost', () => {
   assembly.apply(.79); assert.equal(hood.material.opacity,ghost);assert.ok(hood.position.equals(position));
   disposeObject(root);
 });
+
+test('arbitrary jumps and a complete round trip reproduce exact transforms, material state and camera',()=>{
+  const model=new THREE.Group(),root=new THREE.Scene();
+  for (const [name,x] of [['engine_block',0],['hood',1],['wheel_front_left',-1]]) {
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(.2,.2,.2),new THREE.MeshStandardMaterial({emissive:0x101010}));mesh.name=name;mesh.position.x=x;model.add(mesh);
+  }
+  root.add(model);root.updateMatrixWorld(true);
+  const [block,hood,wheel]=model.children;
+  const scene={model,parts:new Map([['engine-block',[block]],['hood',[hood]],['wheels',[wheel]]]),mode:'named-parts',camera:new THREE.PerspectiveCamera(),dollyOffset:0};
+  const assembly=new Assembly(scene);
+  const snapshot=()=>({tracks:assembly.tracks.map(({node})=>({visible:node.visible,position:node.position.toArray(),rotation:node.rotation.toArray(),opacity:node.material.opacity,transparent:node.material.transparent,depthWrite:node.material.depthWrite,emissive:node.material.emissive.toArray(),intensity:node.material.emissiveIntensity})),camera:{position:scene.camera.position.toArray(),quaternion:scene.camera.quaternion.toArray(),fov:scene.camera.fov}});
+  for(const target of [0,.08,.25,.42,.58,.70,.85,.95,1]){
+    assembly.apply(target);const expected=snapshot();
+    for(const jump of [1,.17,.96,0,.73,.31,1])assembly.apply(jump);
+    assembly.apply(target);assert.deepEqual(snapshot(),expected,`jumping to ${target} must be deterministic`);
+  }
+  disposeObject(root);
+});

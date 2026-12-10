@@ -1,4 +1,4 @@
-import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {gsap} from 'gsap';
 import {ScrollTrigger} from 'gsap/ScrollTrigger';
 import {Header} from './ui/Header.jsx';
@@ -12,6 +12,7 @@ const WorkshopPage=React.lazy(()=>import('./pages/WorkshopPage.jsx').then(m=>({d
 const ContactPage=React.lazy(()=>import('./pages/ContactPage.jsx').then(m=>({default:m.ContactPage})));
 import {navigate,shouldHandleLink} from './navigation.js';
 import {routeData,canonicalUrl} from './routes.js';
+import {createHeadingFocusTransfer} from './home-heading-focus.js';
 import './ui/pages.css';
 export {navigate};
 gsap.registerPlugin(ScrollTrigger);
@@ -23,19 +24,23 @@ class SceneBoundary extends React.Component {
   constructor(props){super(props);this.state={failed:false};}
   static getDerivedStateFromError(){return {failed:true};}
   componentDidCatch(error){console.warn('Car scene unavailable:',error);document.getElementById('boot-screen')?.classList.add('ready');}
-  render(){return this.state.failed?<StaticHero withServices/>:this.props.children;}
+  render(){return this.state.failed?<StaticHero withServices headingRef={this.props.headingRef}/>:this.props.children;}
 }
-function StaticHero({withServices=false}){return <><section className="static-hero"><h1 tabIndex="-1">Every great car starts here.</h1><p>A closer look at what makes a car move.</p><p><a href="/contact/">Request a Service</a> · <a href="tel:03016105452">Call 0301-6105452</a></p></section>{withServices&&<section className="static-services" aria-labelledby="static-services-title"><span className="hud-label">OUR SERVICES</span><h2 id="static-services-title">Care for every moving part.</h2><p>The 3D view is unavailable. Explore our services below.</p><div>{services.map(([name,,Icon])=><a key={name} href={`/services/#${serviceSlug(name)}`}><Icon aria-hidden="true"/><span>{name}</span><span aria-hidden="true">↗</span></a>)}</div></section>}</>}
-function HeroVisual(){return new URLSearchParams(location.search).get('scene')==='0'?<StaticHero withServices/>:<SceneBoundary><React.Suspense fallback={<StaticHero/>}><SceneHero/></React.Suspense></SceneBoundary>;}
-export function HomePage(){return <><HeroVisual/><HomeSections/></>;}
+function StaticHero({withServices=false,headingRef}){return <><section className="static-hero"><h1 ref={headingRef} tabIndex="-1">Every great car starts here.</h1><p>A closer look at what makes a car move.</p><p><a href="/contact/">Request a Service</a> · <a href="tel:03016105452">Call 0301-6105452</a></p></section>{withServices&&<section className="static-services" aria-labelledby="static-services-title"><span className="hud-label">OUR SERVICES</span><h2 id="static-services-title">Care for every moving part.</h2><p>The 3D view is unavailable. Explore our services below.</p><div>{services.map(([name,,Icon])=><a key={name} href={`/services/#${serviceSlug(name)}`}><Icon aria-hidden="true"/><span>{name}</span><span aria-hidden="true">↗</span></a>)}</div></section>}</>}
+function HeroVisual({headingRef}){return new URLSearchParams(location.search).get('scene')==='0'?<StaticHero withServices headingRef={headingRef}/>:<SceneBoundary headingRef={headingRef}><React.Suspense fallback={<StaticHero headingRef={headingRef}/>}><SceneHero headingRef={headingRef}/></React.Suspense></SceneBoundary>;}
+export function HomePage(){
+  const headingRef=useMemo(()=>createHeadingFocusTransfer(document),[]);
+  return <><HeroVisual headingRef={headingRef}/><HomeSections/></>;
+}
 function NotFound(){return <section className="not-found inner-section"><span className="hud-label">404 / WRONG TURN</span><h1 id="page-heading" tabIndex="-1">This page is<br/><em>off the road.</em></h1><p>The page you are looking for could not be found.</p><Button href="/">Back to home ↗</Button></section>;}
 
 function updateMetadata(route){
   document.title=route.meta.title;
   const set=(selector,value)=>{const tag=document.querySelector(selector);if(tag)tag.setAttribute('content',value);};
   set('meta[name="description"]',route.meta.description);set('meta[property="og:title"]',route.meta.title);set('meta[property="og:description"]',route.meta.description);set('meta[name="twitter:title"]',route.meta.title);set('meta[name="twitter:description"]',route.meta.description);
-  const url=canonicalUrl(route.path);set('meta[property="og:url"]',url);
-  const canonical=document.querySelector('link[rel="canonical"]');if(canonical)canonical.href=url;
+  const url=route.path?canonicalUrl(route.path):`${location.origin}${route.pathname}`;set('meta[property="og:url"]',url);
+  let canonical=document.querySelector('link[rel="canonical"]');
+  if(route.path){if(!canonical){canonical=document.createElement('link');canonical.rel='canonical';document.head.appendChild(canonical);}canonical.href=url;}else canonical?.remove();
   set('meta[name="robots"]',route.path?'index,follow':'noindex,follow');
 }
 

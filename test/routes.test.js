@@ -19,3 +19,10 @@ test('WhatsApp enquiry includes safely encoded user input',()=>{
   assert.equal(url.origin,'https://wa.me');assert.equal(url.pathname,'/923016105452');
   assert.match(url.searchParams.get('text'),/Name: A & B/);assert.match(url.searchParams.get('text'),/Message: Noise\? & warning light/);
 });
+
+test('the About timeline uses the customer journey until verified history is supplied', async()=>{
+  const {aboutTimeline,customerJourney}=await import('../src/data/workshop-story.js');
+  assert.deepEqual(aboutTimeline([]),{isHistory:false,items:customerJourney});
+  const history=[{label:'A verified date',title:'Milestone',description:'Verified history.'}];
+  assert.deepEqual(aboutTimeline(history),{isHistory:true,items:history});
+});
